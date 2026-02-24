@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>TASK — Smart To Do</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0a0f;
+  --surface: #13131a;
+  --surface2: #1c1c28;
+  --surface3: #252535;
+  --border: rgba(255,255,255,0.07);
+  --text: #f0f0f8;
+  --text-muted: #6b6b8a;
+  --accent: #7c6af7;
+  --accent-glow: rgba(124,106,247,0.25);
+  --accent2: #f97c5a;
+  --done-color: #4ade80;
+  --shadow: 0 20px 60px rgba(0,0,0,0.5);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --spring: 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-theme="light"] {
+  --bg: #f0eff8;
+  --surface: #ffffff;
+  --surface2: #f5f4fc;
+  --surface3: #eceaf8;
+  --border: rgba(0,0,0,0.08);
+  --text: #1a1a2e;
+  --text-muted: #8886a8;
+  --accent: #6c5ce7;
+  --accent-glow: rgba(108,92,231,0.15);
+  --shadow: 0 20px 60px rgba(108,92,231,0.12);
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 16px;
+  transition: background 0.3s, color 0.3s;
+  overflow-x: hidden;
+}
+body::before, body::after {
+  content: ''; position: fixed; border-radius: 50%;
+  filter: blur(90px); opacity: 0.12; pointer-events: none; z-index: 0;
+}
+body::before { width: 450px; height: 450px; background: var(--accent); top: -130px; right: -130px; }
+body::after  { width: 320px; height: 320px; background: var(--accent2); bottom: 30px; left: -100px; }
+[data-theme="light"] body::before,
+[data-theme="light"] body::after { opacity: 0.07; }
+
+.app { width: 100%; max-width: 480px; position: relative; z-index: 1; padding-bottom: 60px; }
+
+/* ── Header ── */
+header { display: flex; align-items: center; justify-content: space-between; padding: 18px 0 20px; gap: 8px; }
+.logo {
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 26px;
+  letter-spacing: -1px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.live-clock {
+  font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+  color: var(--text-muted); letter-spacing: 0.4px; flex: 1; text-align: center;
+}
+.header-right { display: flex; gap: 8px; align-items: center; }
+.icon-btn {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; transition: all 0.2s; position: relative;
+}
+.icon-btn:hover { background: var(--surface3); transform: scale(1.08); }
+.icon-btn:active { transform: scale(0.92); }
+.badge {
+  position: absolute; top: -3px; right: -3px;
+  min-width: 16px; height: 16px; padding: 0 3px;
+  background: var(--accent2); border-radius: 99px;
+  font-size: 9px; font-weight: 700; display: none;
+  align-items: center; justify-content: center;
+  color: white; border: 2px solid var(--bg);
+}
+.badge.show { display: flex; }
+
+/* ── Stats ── */
+.stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 14px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px 10px; text-align: center; }
+.stat-num { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; line-height: 1; margin-bottom: 3px; }
+.stat-num.c-total { color: var(--accent); }
+.stat-num.c-done  { color: var(--done-color); }
+.stat-num.c-pend  { color: var(--accent2); }
+.stat-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 600; }
+
+/* ── Progress ── */
+.prog-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+.prog-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 9px; }
+.prog-top span:last-child { font-weight: 700; color: var(--accent); }
+.prog-track { height: 6px; background: var(--surface3); border-radius: 99px; overflow: hidden; }
+.prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); }
+
+/* ── Add Section ── */
+.add-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow);
+}
+.top-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.task-inp {
+  flex: 1; background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm); padding: 12px 14px;
+  font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--text); outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.task-inp::placeholder { color: var(--text-muted); }
+.task-inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.task-inp.shake { border-color: var(--accent2) !important; animation: shakeInp 0.4s ease; }
+@keyframes shakeInp { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+.add-btn {
+  background: linear-gradient(135deg, var(--accent), #9b87ff); border: none;
+  border-radius: var(--radius-sm); width: 48px; height: 48px; color: white;
+  font-size: 24px; cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--spring); box-shadow: 0 4px 16px var(--accent-glow);
+}
+.add-btn:hover { transform: scale(1.1); box-shadow: 0 6px 24px rgba(124,106,247,0.45); }
+.add-btn:active { transform: scale(0.92); }
+
+/* priority row */
+.row2 { display: flex; gap: 8px; margin-bottom: 10px; }
+.pri-btn {
+  flex: 1; padding: 8px 4px; border-radius: var(--radius-sm);
+  background: var(--surface2); border: 1.5px solid var(--border);
+  font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600;
+  color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.pri-btn.active-high   { background: rgba(249,124,90,0.15); border-color: #f97c5a; color: #f97c5a; }
+.pri-btn.active-medium { background: rgba(249,196,90,0.15); border-color: #f9c45a; color: #f9c45a; }
+.pri-btn.active-low    { background: rgba(74,222,128,0.15);  border-color: #4ade80; color: #4ade80; }
+
+/* datetime picker group */
+.dt-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); font-weight: 600; margin-bottom: 6px; }
+.dt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+
+.inp-field {
+  background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm); padding: 9px 10px;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text);
+  outline: none; cursor: pointer; transition: border-color 0.2s; width: 100%;
+}
+.inp-field:focus { border-color: var(--accent); }
+.inp-field::placeholder { color: var(--text-muted); }
+
+/* AM/PM time picker custom */
+.time-row { display: grid; grid-template-columns: 60px 60px 60px auto; gap: 6px; align-items: center; margin-bottom: 8px; }
+.time-part {
+  background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm); padding: 9px 8px;
+  font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
+  color: var(--text); text-align: center; outline: none;
+  transition: border-color 0.2s; width: 100%;
+  -moz-appearance: textfield;
+}
+.time-part::-webkit-inner-spin-button,
+.time-part::-webkit-outer-spin-button { -webkit-appearance: none; }
+.time-part:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.time-colon { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-muted); text-align: center; }
+.ampm-toggle {
+  display: flex; border-radius: var(--radius-sm); overflow: hidden;
+  border: 1.5px solid var(--border); background: var(--surface2);
+}
+.ampm-btn {
+  flex: 1; padding: 9px 6px; border: none; background: none;
+  font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700;
+  color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.5px;
+}
+.ampm-btn.active { background: var(--accent); color: white; }
+
+/* sound toggle */
+.sound-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
+.sound-lbl { font-size: 12px; color: var(--text-muted); }
+.sw-wrap { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.sw {
+  width: 38px; height: 22px; background: var(--surface3);
+  border-radius: 99px; position: relative; transition: background 0.25s;
+  border: 1.5px solid var(--border); flex-shrink: 0;
+}
+.sw.on { background: var(--accent); border-color: var(--accent); }
+.sw::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 14px; height: 14px; background: white; border-radius: 50%;
+  transition: transform 0.22s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.sw.on::after { transform: translateX(16px); }
+
+/* alarm preview banner */
+.alarm-preview {
+  display: none; align-items: center; gap: 8px;
+  background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.25);
+  border-radius: var(--radius-sm); padding: 8px 12px; margin-top: 6px;
+  font-size: 12px; color: var(--accent); font-weight: 600;
+  animation: fadeIn 0.3s ease;
+}
+.alarm-preview.show { display: flex; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.alarm-preview-icon { font-size: 16px; flex-shrink: 0; }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px; margin-bottom: 14px; }
+.tab { flex: 1; padding: 7px 2px; border-radius: 8px; background: none; border: none; color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s; text-align: center; }
+.tab.active { background: var(--accent); color: white; box-shadow: 0 2px 10px var(--accent-glow); }
+
+/* ── Task List ── */
+.task-list { display: flex; flex-direction: column; gap: 10px; }
+.list-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; padding: 8px 2px 4px; }
+
+.task-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  display: flex; align-items: flex-start; gap: 11px;
+  transition: border-color 0.3s, transform 0.2s;
+  animation: cardIn 0.32s ease forwards;
+  position: relative; overflow: hidden;
+}
+.task-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; border-radius: 0 2px 2px 0; transition: background 0.3s;
+}
+.task-card.p-high::before   { background: #f97c5a; }
+.task-card.p-medium::before { background: #f9c45a; }
+.task-card.p-low::before    { background: #4ade80; }
+.task-card.is-done::before  { background: var(--done-color); }
+
+.task-card:hover { border-color: rgba(124,106,247,0.22); transform: translateX(3px); }
+.task-card.is-done { opacity: 0.62; }
+.task-card.is-done .task-text { text-decoration: line-through; color: var(--text-muted); }
+
+.task-card.ringing {
+  border-color: rgba(249,124,90,0.4) !important;
+  animation: ringPulse 1s ease infinite;
+}
+@keyframes ringPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(249,124,90,0); }
+  50%      { box-shadow: 0 0 0 6px rgba(249,124,90,0.18); }
+}
+
+@keyframes cardIn  { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes cardOut { to { opacity: 0; transform: translateX(50px) scale(0.95); max-height: 0; padding: 0; border: none; overflow: hidden; } }
+.task-card.removing { animation: cardOut 0.3s ease forwards; }
+
+@media (hover: none) { .task-card:hover { transform: none !important; } }
+
+/* check button */
+.chk {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--border); background: none; color: white;
+  cursor: pointer; flex-shrink: 0; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; transition: all 0.22s;
+}
+.chk:hover { border-color: var(--done-color); transform: scale(1.15); }
+.is-done .chk { background: var(--done-color); border-color: var(--done-color); }
+
+.task-body { flex: 1; min-width: 0; }
+.task-text { font-size: 15px; line-height: 1.45; word-break: break-word; margin-bottom: 7px; transition: color 0.3s; }
+.task-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
+.pill {
+  font-size: 10px; padding: 2px 8px; border-radius: 99px;
+  font-weight: 600; display: flex; align-items: center; gap: 3px;
+}
+.pill.pri-high   { background: rgba(249,124,90,0.15); color: #f97c5a; }
+.pill.pri-medium { background: rgba(249,196,90,0.15); color: #f9c45a; }
+.pill.pri-low    { background: rgba(74,222,128,0.15);  color: #4ade80; }
+.pill.due        { background: rgba(124,106,247,0.14); color: var(--accent); }
+.pill.due.overdue  { background: rgba(249,124,90,0.15); color: #f97c5a; }
+.pill.due.due-soon { background: rgba(249,196,90,0.15); color: #f9c45a; }
+.pill.alarm-pill { background: rgba(124,106,247,0.12); color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700; }
+.pill.alarm-pill.urgent { background: rgba(249,124,90,0.15); color: #f97c5a; }
+.pill.alarm-pill.soon   { background: rgba(249,196,90,0.15); color: #f9c45a; }
+.meta-created { font-size: 10px; color: var(--text-muted); }
+
+.task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.act-btn {
+  width: 30px; height: 30px; border-radius: 8px; border: none;
+  background: var(--surface2); color: var(--text-muted);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; transition: all 0.2s;
+}
+.act-btn:hover { background: var(--surface3); transform: scale(1.1); }
+.act-btn.del:hover { background: rgba(249,124,90,0.15); color: #f97c5a; }
+
+/* ── Empty ── */
+.empty { text-align: center; padding: 55px 20px; color: var(--text-muted); }
+.empty .ei { font-size: 46px; margin-bottom: 14px; }
+.empty p  { font-size: 15px; margin-bottom: 4px; }
+.empty small { font-size: 12px; opacity: 0.6; }
+
+/* ── History ── */
+.hist-header { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 10px; }
+.hist-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+.clr-btn { font-size: 12px; color: var(--accent2); background: none; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; padding: 4px 8px; border-radius: 6px; transition: background 0.2s; }
+.clr-btn:hover { background: rgba(249,124,90,0.1); }
+
+/* ── Notification Panel ── */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.58); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(3px); }
+.overlay.show { opacity: 1; pointer-events: all; }
+.panel {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(88vw, 340px); background: var(--surface);
+  border-left: 1px solid var(--border); z-index: 101;
+  transform: translateX(100%); transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+  display: flex; flex-direction: column;
+}
+.panel.show { transform: translateX(0); }
+.panel-hd { padding: 22px 16px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.panel-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; }
+.panel-body { flex: 1; overflow-y: auto; padding: 12px; }
+.n-item { padding: 11px 12px; border-radius: var(--radius-sm); background: var(--surface2); margin-bottom: 8px; font-size: 13px; border-left: 3px solid var(--accent); animation: cardIn 0.3s ease; line-height: 1.4; }
+.n-item.n-done   { border-left-color: var(--done-color); }
+.n-item.n-delete { border-left-color: var(--accent2); }
+.n-item.n-alarm  { border-left-color: #f9c45a; }
+.n-time { color: var(--text-muted); font-size: 10px; margin-top: 4px; }
+.no-notif { text-align: center; color: var(--text-muted); padding: 40px 20px; font-size: 14px; }
+.panel-ft { padding: 10px 12px 24px; }
+.clr-notif-btn { width: 100%; padding: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-muted); font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+.clr-notif-btn:hover { background: var(--surface3); color: var(--text); }
+
+/* ── Alarm Modal ── */
+.alarm-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+  z-index: 300; display: none; align-items: center; justify-content: center;
+  padding: 20px; backdrop-filter: blur(10px);
+}
+.alarm-overlay.show { display: flex; }
+.alarm-modal {
+  background: var(--surface); border-radius: 24px; padding: 32px 24px;
+  text-align: center; max-width: 330px; width: 100%;
+  border: 1px solid rgba(249,124,90,0.3);
+  box-shadow: 0 0 60px rgba(249,124,90,0.2), 0 30px 80px rgba(0,0,0,0.5);
+  animation: modalPop 0.45s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes modalPop { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.alarm-bell { font-size: 56px; margin-bottom: 16px; display: inline-block; animation: bellRing 0.6s ease infinite; }
+@keyframes bellRing { 0%,100%{transform:rotate(0)} 15%{transform:rotate(-20deg)} 55%{transform:rotate(20deg)} 75%{transform:rotate(-10deg)} }
+
+.alarm-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+.alarm-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+.alarm-task-box {
+  background: var(--surface2); border-radius: var(--radius-sm);
+  padding: 14px 16px; margin-bottom: 12px; text-align: left;
+  border-left: 3px solid var(--accent2);
+}
+.alarm-task-name { font-size: 16px; font-weight: 600; line-height: 1.4; margin-bottom: 6px; }
+.alarm-task-time {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px; color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700;
+}
+.alarm-actions { display: flex; gap: 10px; margin-top: 20px; }
+.alarm-btn { flex: 1; padding: 13px; border-radius: var(--radius-sm); border: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.alarm-btn.dismiss { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.alarm-btn.dismiss:hover { background: var(--surface3); }
+.alarm-btn.mark-done { background: linear-gradient(135deg, var(--done-color), #22c55e); color: white; box-shadow: 0 4px 16px rgba(74,222,128,0.3); }
+.alarm-btn.mark-done:hover { transform: scale(1.04); }
+.alarm-snooze { width: 100%; margin-top: 8px; padding: 8px; background: none; border: 1px dashed var(--border); border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text-muted); cursor: pointer; transition: all 0.2s; }
+.alarm-snooze:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Toasts ── */
+.toast-wrap { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: 90%; max-width: 400px; }
+.toast {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 11px 16px; font-size: 14px; font-weight: 500;
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  animation: toastIn 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  pointer-events: all; width: 100%;
+}
+.toast.t-success { border-left: 3px solid var(--done-color); }
+.toast.t-info    { border-left: 3px solid var(--accent); }
+.toast.t-warn    { border-left: 3px solid var(--accent2); }
+.toast.t-alarm   { border-left: 3px solid #f9c45a; }
+@keyframes toastIn  { from { opacity: 0; transform: translateY(18px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes toastOut { to { opacity: 0; transform: translateY(8px) scale(0.95); } }
+.toast.out { animation: toastOut 0.3s ease forwards; }
+
+
+/* ── Sound Settings Panel ── */
+.ss-section { margin-bottom: 4px; }
+.ss-label { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.ss-sub { font-size: 12px; color: var(--text-muted); }
+.ss-row { display: flex; align-items: center; justify-content: space-between; }
+.ss-divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+.alarm-style-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 12px; }
+.style-btn {
+  padding: 10px 8px; border-radius: var(--radius-sm);
+  background: var(--surface2); border: 1.5px solid var(--border);
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+  color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.style-btn:hover { background: var(--surface3); color: var(--text); }
+.style-btn.active { background: rgba(124,106,247,0.15); border-color: var(--accent); color: var(--accent); }
+
+.preview-btn {
+  width: 100%; padding: 10px; border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--accent), #9b87ff); border: none;
+  color: white; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 14px var(--accent-glow);
+}
+.preview-btn:hover { transform: scale(1.02); }
+.preview-btn:active { transform: scale(0.97); }
+
+.slider-row { display: flex; align-items: center; gap: 8px; }
+.slider-icon { font-size: 14px; flex-shrink: 0; }
+.ss-slider {
+  flex: 1; height: 5px; border-radius: 99px; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface3); outline: none;
+}
+.ss-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--accent); cursor: pointer;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  transition: transform 0.15s;
+}
+.ss-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+.slider-val { font-size: 12px; font-weight: 700; color: var(--accent); min-width: 40px; text-align: right; font-family: 'Syne', sans-serif; }
+
+.repeat-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+.rep-btn {
+  padding: 9px 4px; border-radius: var(--radius-sm);
+  background: var(--surface2); border: 1.5px solid var(--border);
+  font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 800;
+  color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.rep-btn:hover { background: var(--surface3); }
+.rep-btn.active { background: rgba(124,106,247,0.15); border-color: var(--accent); color: var(--accent); }
+
+.ui-sound-rows { display: flex; flex-direction: column; gap: 10px; }
+.ui-sound-row { display: flex; align-items: center; justify-content: space-between; }
+.sw-txt { font-size: 12px; color: var(--text-muted); }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 99px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">TASK.</div>
+    <div class="live-clock" id="clock"></div>
+    <div class="header-right">
+      <button class="icon-btn" id="notifBtn">🔔<span class="badge" id="badge"></span></button>
+      <button class="icon-btn" id="soundSettingsBtn" title="Sound settings">🎵</button>
+      <button class="icon-btn" id="themeBtn">🌙</button>
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card"><div class="stat-num c-total" id="sTot">0</div><div class="stat-lbl">Total</div></div>
+    <div class="stat-card"><div class="stat-num c-done"  id="sDon">0</div><div class="stat-lbl">Done</div></div>
+    <div class="stat-card"><div class="stat-num c-pend"  id="sPen">0</div><div class="stat-lbl">Pending</div></div>
+  </div>
+
+  <!-- Progress -->
+  <div class="prog-wrap">
+    <div class="prog-top"><span>Completion progress</span><span id="pct">0%</span></div>
+    <div class="prog-track"><div class="prog-fill" id="fill"></div></div>
+  </div>
+
+  <!-- Add Box -->
+  <div class="add-box">
+    <!-- Task input -->
+    <div class="top-row">
+      <input class="task-inp" id="taskInp" placeholder="What needs to be done?" maxlength="200" autocomplete="off">
+      <button class="add-btn" id="addBtn">+</button>
+    </div>
+
+    <!-- Priority -->
+    <div class="row2">
+      <button class="pri-btn active-medium" data-pri="medium" id="priMed">⚡ Medium</button>
+      <button class="pri-btn" data-pri="high"   id="priHigh">🔥 High</button>
+      <button class="pri-btn" data-pri="low"    id="priLow">🌿 Low</button>
+    </div>
+
+    <!-- Date & Time label -->
+    <div class="dt-label">📅 Due date &amp; ⏰ Alarm time</div>
+
+    <!-- Date row -->
+    <div class="dt-row">
+      <input class="inp-field" id="dateInp" type="date" title="Due date">
+      <div></div><!-- spacer -->
+    </div>
+
+    <!-- Time row: HH : MM  AM/PM -->
+    <div class="time-row">
+      <input class="time-part" id="tHour" type="number" min="1" max="12" placeholder="HH" maxlength="2">
+      <div class="time-colon">:</div>
+      <input class="time-part" id="tMin"  type="number" min="0" max="59" placeholder="MM" maxlength="2">
+      <div class="ampm-toggle">
+        <button class="ampm-btn active" id="amBtn">AM</button>
+        <button class="ampm-btn"        id="pmBtn">PM</button>
+      </div>
+    </div>
+
+    <!-- Sound + alarm preview -->
+    <div class="sound-row">
+      <span class="sound-lbl">🔊 Alert sound</span>
+      <div class="sw-wrap" id="swWrap">
+        <div class="sw on" id="sw"></div>
+        <span style="font-size:12px;color:var(--text-muted)" id="swLbl">On</span>
+      </div>
+    </div>
+
+    <div class="alarm-preview" id="alarmPrev">
+      <span class="alarm-preview-icon">⏰</span>
+      <span id="alarmPrevTxt"></span>
+    </div>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-f="all">All</button>
+    <button class="tab" data-f="active">Active</button>
+    <button class="tab" data-f="done">Done</button>
+    <button class="tab" data-f="today">Today</button>
+    <button class="tab" data-f="overdue">Overdue</button>
+  </div>
+
+  <!-- Task list -->
+  <div class="task-list" id="taskList"></div>
+
+  <!-- History -->
+  <div id="histSec" style="display:none">
+    <div class="hist-header">
+      <div class="hist-title">✅ Completed History</div>
+      <button class="clr-btn" id="clrHistBtn">Clear All</button>
+    </div>
+    <div class="task-list" id="histList"></div>
+  </div>
+</div>
+
+<!-- Notification Panel -->
+<div class="overlay" id="overlay"></div>
+<div class="panel" id="panel">
+  <div class="panel-hd">
+    <div class="panel-title">🔔 Notifications</div>
+    <button class="icon-btn" id="closePanel" style="width:32px;height:32px;font-size:13px">✕</button>
+  </div>
+  <div class="panel-body" id="panelBody"></div>
+  <div class="panel-ft"><button class="clr-notif-btn" id="clrNotifBtn">Clear all notifications</button></div>
+</div>
+
+<!-- Alarm Modal -->
+<div class="alarm-overlay" id="alarmOverlay">
+  <div class="alarm-modal">
+    <div class="alarm-bell">⏰</div>
+    <div class="alarm-title">Time's Up!</div>
+    <div class="alarm-sub">Your scheduled task is due right now</div>
+    <div class="alarm-task-box">
+      <div class="alarm-task-name" id="alarmTaskName"></div>
+      <div class="alarm-task-time">
+        <span>🗓</span><span id="alarmTaskTime"></span>
+      </div>
+    </div>
+    <div class="alarm-actions">
+      <button class="alarm-btn dismiss"   id="alarmDismiss">Dismiss</button>
+      <button class="alarm-btn mark-done" id="alarmDone">Mark Done ✓</button>
+    </div>
+    <button class="alarm-snooze" id="alarmSnooze">⏱ Snooze 5 minutes</button>
+  </div>
+</div>
+
+<!-- Sound Settings Panel -->
+<div class="overlay" id="soundOverlay"></div>
+<div class="panel" id="soundPanel">
+  <div class="panel-hd">
+    <div class="panel-title">🎵 Sound Settings</div>
+    <button class="icon-btn" id="closeSoundPanel" style="width:32px;height:32px;font-size:13px">✕</button>
+  </div>
+  <div class="panel-body" style="padding:16px;overflow-y:auto">
+    <div class="ss-section">
+      <div class="ss-label">Master Sound</div>
+      <div class="ss-row">
+        <span class="ss-sub">Enable all sounds</span>
+        <div class="sw-wrap" id="masterSwWrap" style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <div class="sw on" id="masterSw"></div>
+          <span class="sw-txt" id="masterSwTxt">On</span>
+        </div>
+      </div>
+    </div>
+    <div class="ss-divider"></div>
+    <div class="ss-section">
+      <div class="ss-label">🔔 Alarm Style</div>
+      <div class="ss-sub" style="margin-bottom:10px">Tap a style then preview it</div>
+      <div class="alarm-style-grid" id="alarmStyleGrid">
+        <button class="style-btn active" data-style="bells">🔔 Bells</button>
+        <button class="style-btn" data-style="digital">📟 Digital</button>
+        <button class="style-btn" data-style="pulse">💓 Pulse</button>
+        <button class="style-btn" data-style="siren">🚨 Siren</button>
+        <button class="style-btn" data-style="gentle">🌸 Gentle</button>
+        <button class="style-btn" data-style="marimba">🎵 Marimba</button>
+        <button class="style-btn" data-style="classic">📯 Classic</button>
+        <button class="style-btn" data-style="buzz">📳 Buzz</button>
+      </div>
+      <button class="preview-btn" id="previewAlarmBtn">▶ Preview alarm</button>
+    </div>
+    <div class="ss-divider"></div>
+    <div class="ss-section">
+      <div class="ss-label">🔊 Alarm Volume</div>
+      <div class="slider-row">
+        <span class="slider-icon">🔈</span>
+        <input type="range" class="ss-slider" id="volSlider" min="1" max="100" value="70">
+        <span class="slider-icon">🔊</span>
+        <span class="slider-val" id="volVal">70%</span>
+      </div>
+    </div>
+    <div class="ss-divider"></div>
+    <div class="ss-section">
+      <div class="ss-label">🔁 Alarm Repeats</div>
+      <div class="ss-sub" style="margin-bottom:10px">How many times the pattern plays</div>
+      <div class="repeat-grid" id="repeatGrid">
+        <button class="rep-btn" data-rep="1">1×</button>
+        <button class="rep-btn active" data-rep="2">2×</button>
+        <button class="rep-btn" data-rep="3">3×</button>
+        <button class="rep-btn" data-rep="5">5×</button>
+      </div>
+    </div>
+    <div class="ss-divider"></div>
+    <div class="ss-section">
+      <div class="ss-label">⚡ Alarm Speed</div>
+      <div class="slider-row">
+        <span class="slider-icon">🐢</span>
+        <input type="range" class="ss-slider" id="speedSlider" min="50" max="200" value="100">
+        <span class="slider-icon">🐇</span>
+        <span class="slider-val" id="speedVal">Normal</span>
+      </div>
+    </div>
+    <div class="ss-divider"></div>
+    <div class="ss-section">
+      <div class="ss-label">🎶 UI Sounds</div>
+      <div class="ui-sound-rows">
+        <div class="ui-sound-row">
+          <span class="ss-sub">✅ Add task chime</span>
+          <div style="display:flex;align-items:center;gap:6px;cursor:pointer" id="chimeSwWrap"><div class="sw on" id="chimeSw"></div></div>
+        </div>
+        <div class="ui-sound-row">
+          <span class="ss-sub">✓ Mark done sound</span>
+          <div style="display:flex;align-items:center;gap:6px;cursor:pointer" id="doneSwWrap"><div class="sw on" id="doneSw"></div></div>
+        </div>
+        <div class="ui-sound-row">
+          <span class="ss-sub">🗑 Delete sound</span>
+          <div style="display:flex;align-items:center;gap:6px;cursor:pointer" id="delSwWrap"><div class="sw on" id="delSw"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toasts -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let tasks         = JSON.parse(localStorage.getItem('tasks_v4')  || '[]');
+let notifs        = JSON.parse(localStorage.getItem('notifs_v4') || '[]');
+let filter        = 'all';
+let soundOn       = localStorage.getItem('sound') !== 'false';
+let alarmStyle    = localStorage.getItem('alarmStyle')  || 'bells';
+let alarmVolume   = parseFloat(localStorage.getItem('alarmVol') || '0.7');
+let alarmRepeats  = parseInt(localStorage.getItem('alarmRep')  || '2');
+let alarmSpeed    = parseFloat(localStorage.getItem('alarmSpd')  || '1.0');
+let uiChimeOn     = localStorage.getItem('uiChime') !== 'false';
+let uiDoneOn      = localStorage.getItem('uiDone')  !== 'false';
+let uiDelOn       = localStorage.getItem('uiDel')   !== 'false';
+let selectedPri   = 'medium';
+let ampm          = 'AM';
+let alertQueue    = [];
+let currentAlarmId= null;
+let audioCtx      = null;
+
+// ═══════════════════════════════════════════════════════════
+//  THEME
+// ═══════════════════════════════════════════════════════════
+let dark = localStorage.getItem('theme') !== 'light';
+function applyTheme(d) {
+  dark = d;
+  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+  document.getElementById('themeBtn').textContent = d ? '🌙' : '☀️';
+  localStorage.setItem('theme', d ? 'dark' : 'light');
+}
+applyTheme(dark);
+document.getElementById('themeBtn').addEventListener('click', () => applyTheme(!dark));
+
+// ═══════════════════════════════════════════════════════════
+//  LIVE CLOCK
+// ═══════════════════════════════════════════════════════════
+function tickClock() {
+  const n = new Date();
+  document.getElementById('clock').textContent =
+    n.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+tickClock(); setInterval(tickClock, 1000);
+
+// ═══════════════════════════════════════════════════════════
+//  PRIORITY BUTTONS
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll('.pri-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedPri = btn.dataset.pri;
+    document.querySelectorAll('.pri-btn').forEach(b => {
+      b.className = `pri-btn${b.dataset.pri === selectedPri ? ' active-' + selectedPri : ''}`;
+    });
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+//  AM / PM TOGGLE
+// ═══════════════════════════════════════════════════════════
+document.getElementById('amBtn').addEventListener('click', () => setAMPM('AM'));
+document.getElementById('pmBtn').addEventListener('click', () => setAMPM('PM'));
+function setAMPM(val) {
+  ampm = val;
+  document.getElementById('amBtn').classList.toggle('active', val === 'AM');
+  document.getElementById('pmBtn').classList.toggle('active', val === 'PM');
+  updateAlarmPreview();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ALARM PREVIEW
+// ═══════════════════════════════════════════════════════════
+const alarmPrev    = document.getElementById('alarmPrev');
+const alarmPrevTxt = document.getElementById('alarmPrevTxt');
+
+function updateAlarmPreview() {
+  const h = document.getElementById('tHour').value;
+  const m = document.getElementById('tMin').value;
+  const d = document.getElementById('dateInp').value;
+  if (h && m) {
+    const dateLabel = d
+      ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })
+      : 'Today';
+    const min = m.toString().padStart(2, '0');
+    alarmPrevTxt.textContent = `Alarm on ${dateLabel} at ${h}:${min} ${ampm}`;
+    alarmPrev.classList.add('show');
+  } else {
+    alarmPrev.classList.remove('show');
+  }
+}
+
+['tHour','tMin','dateInp'].forEach(id =>
+  document.getElementById(id).addEventListener('input', updateAlarmPreview)
+);
+
+// Clamp hour 1-12, min 0-59 on input
+document.getElementById('tHour').addEventListener('blur', () => {
+  let v = parseInt(document.getElementById('tHour').value);
+  if (isNaN(v) || v < 1) v = 1;
+  if (v > 12) v = 12;
+  document.getElementById('tHour').value = v;
+  updateAlarmPreview();
+});
+document.getElementById('tMin').addEventListener('blur', () => {
+  let v = parseInt(document.getElementById('tMin').value);
+  if (isNaN(v) || v < 0) v = 0;
+  if (v > 59) v = 59;
+  document.getElementById('tMin').value = v;
+  updateAlarmPreview();
+});
+
+// ═══════════════════════════════════════════════════════════
+//  SOUND TOGGLE
+// ═══════════════════════════════════════════════════════════
+const sw    = document.getElementById('sw');
+const swLbl = document.getElementById('swLbl');
+sw.classList.toggle('on', soundOn);
+swLbl.textContent = soundOn ? 'On' : 'Off';
+document.getElementById('swWrap').addEventListener('click', () => {
+  soundOn = !soundOn;
+  sw.classList.toggle('on', soundOn);
+  swLbl.textContent = soundOn ? 'On' : 'Off';
+  localStorage.setItem('sound', soundOn);
+  if (soundOn) playChime();
+  toast(soundOn ? 'Sound alerts ON 🔊' : 'Sound alerts OFF 🔇', '🔊', 't-info');
+});
+
+// ═══════════════════════════════════════════════════════════
+//  WEB AUDIO ENGINE
+// ═══════════════════════════════════════════════════════════
+function ctx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function note(freq, type, dur, vol, t0) {
+  try {
+    const c = ctx(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.type = type; o.frequency.value = freq;
+    const t = c.currentTime + (t0 || 0);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur);
+  } catch(e) {}
+}
+// frequency sweep (for siren)
+function sweep(f1, f2, type, dur, vol, t0) {
+  try {
+    const c = ctx(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.type = type;
+    const t = c.currentTime + (t0 || 0);
+    o.frequency.setValueAtTime(f1, t);
+    o.frequency.linearRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur);
+  } catch(e) {}
+}
+
+// ── Alarm style patterns ──────────────────────────────────
+const ALARM_PATTERNS = {
+  bells: (spd, vol, rep) => {
+    const d = 0.55 / spd, gap = 1.1 / spd;
+    for (let r = 0; r < rep; r++) {
+      const off = r * gap * 3;
+      note(880,  'sine', d,     vol,       off);
+      note(1108, 'sine', d,     vol,       off + gap * 0.38);
+      note(1320, 'sine', d*1.2, vol,       off + gap * 0.76);
+    }
+  },
+  digital: (spd, vol, rep) => {
+    const blen = 0.12 / spd;
+    for (let r = 0; r < rep; r++) {
+      [0,1,2,3].forEach(i => note(1400, 'square', blen, vol * 0.5, r * 0.7/spd + i * blen * 1.6));
+    }
+  },
+  pulse: (spd, vol, rep) => {
+    const blen = 0.25 / spd;
+    for (let r = 0; r < rep; r++) {
+      [0,1].forEach(i => note(660, 'sine', blen, vol, r * 0.65/spd + i * blen * 2));
+    }
+  },
+  siren: (spd, vol, rep) => {
+    const dur = 0.6 / spd;
+    for (let r = 0; r < rep; r++) {
+      sweep(500, 1200, 'sawtooth', dur, vol * 0.6, r * dur * 2.2);
+      sweep(1200, 500, 'sawtooth', dur, vol * 0.6, r * dur * 2.2 + dur);
+    }
+  },
+  gentle: (spd, vol, rep) => {
+    const notes = [523,659,784,1047];
+    for (let r = 0; r < rep; r++) {
+      notes.forEach((f,i) => note(f, 'sine', 0.4/spd, vol * 0.6, r * 2.0/spd + i * 0.35/spd));
+    }
+  },
+  marimba: (spd, vol, rep) => {
+    const seq = [784,880,988,1047,988,880,784];
+    for (let r = 0; r < rep; r++) {
+      seq.forEach((f,i) => note(f, 'triangle', 0.18/spd, vol * 0.65, r * 1.5/spd + i * 0.15/spd));
+    }
+  },
+  classic: (spd, vol, rep) => {
+    // Reveille-like motif
+    const seq = [{f:523,d:0.15},{f:659,d:0.15},{f:784,d:0.3},{f:659,d:0.15},{f:784,d:0.45}];
+    for (let r = 0; r < rep; r++) {
+      let t = r * 1.4/spd;
+      seq.forEach(s => { note(s.f, 'triangle', s.d/spd, vol*0.7, t); t += s.d/spd + 0.02/spd; });
+    }
+  },
+  buzz: (spd, vol, rep) => {
+    for (let r = 0; r < rep; r++) {
+      [0,0.22,0.44].forEach(i => note(200, 'sawtooth', 0.18/spd, vol*0.5, r * 0.8/spd + i/spd));
+    }
+  }
+};
+
+// 🔔 Main alarm — uses settings
+function playAlarm() {
+  if (!soundOn) return;
+  const pattern = ALARM_PATTERNS[alarmStyle] || ALARM_PATTERNS.bells;
+  pattern(alarmSpeed, alarmVolume, alarmRepeats);
+}
+// ✅ Add chime
+function playChime() {
+  if (!soundOn || !uiChimeOn) return;
+  note(523,'sine',0.25,0.28,0); note(659,'sine',0.25,0.28,0.1); note(784,'sine',0.35,0.28,0.2);
+}
+// ✓ Done
+function playDone() {
+  if (!soundOn || !uiDoneOn) return;
+  note(784,'sine',0.25,0.3,0); note(1047,'sine',0.4,0.3,0.15);
+}
+// 🗑 Delete
+function playDel() {
+  if (!soundOn || !uiDelOn) return;
+  note(350,'sawtooth',0.12,0.18,0); note(240,'sawtooth',0.18,0.18,0.1);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SOUND SETTINGS PANEL
+// ═══════════════════════════════════════════════════════════
+function openSoundPanel() {
+  document.getElementById('soundPanel').classList.add('show');
+  document.getElementById('soundOverlay').classList.add('show');
+  syncSoundUI();
+}
+function closeSoundPanel() {
+  document.getElementById('soundPanel').classList.remove('show');
+  document.getElementById('soundOverlay').classList.remove('show');
+}
+document.getElementById('soundSettingsBtn').addEventListener('click', openSoundPanel);
+document.getElementById('closeSoundPanel').addEventListener('click', closeSoundPanel);
+document.getElementById('soundOverlay').addEventListener('click', closeSoundPanel);
+
+function syncSoundUI() {
+  // Master sw
+  const msw = document.getElementById('masterSw');
+  msw.classList.toggle('on', soundOn);
+  document.getElementById('masterSwTxt').textContent = soundOn ? 'On' : 'Off';
+  // Style buttons
+  document.querySelectorAll('.style-btn').forEach(b => b.classList.toggle('active', b.dataset.style === alarmStyle));
+  // Volume
+  document.getElementById('volSlider').value = Math.round(alarmVolume * 100);
+  document.getElementById('volVal').textContent = Math.round(alarmVolume * 100) + '%';
+  // Repeats
+  document.querySelectorAll('.rep-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.rep) === alarmRepeats));
+  // Speed
+  document.getElementById('speedSlider').value = Math.round(alarmSpeed * 100);
+  updateSpeedLabel(alarmSpeed);
+  // UI sounds
+  document.getElementById('chimeSw').classList.toggle('on', uiChimeOn);
+  document.getElementById('doneSw').classList.toggle('on', uiDoneOn);
+  document.getElementById('delSw').classList.toggle('on', uiDelOn);
+}
+
+function updateSpeedLabel(spd) {
+  const lbl = spd < 0.75 ? 'Slow' : spd > 1.4 ? 'Fast' : spd > 1.1 ? 'Faster' : 'Normal';
+  document.getElementById('speedVal').textContent = lbl;
+}
+
+// Master toggle
+document.getElementById('masterSwWrap').addEventListener('click', () => {
+  soundOn = !soundOn;
+  localStorage.setItem('sound', soundOn);
+  syncSoundUI();
+  if (soundOn) playChime();
+  // also sync main UI toggle if present
+  const mainSw = document.getElementById('sw');
+  if (mainSw) { mainSw.classList.toggle('on', soundOn); }
+  const mainLbl = document.getElementById('swLbl');
+  if (mainLbl) mainLbl.textContent = soundOn ? 'On' : 'Off';
+});
+
+// Style buttons
+document.getElementById('alarmStyleGrid').addEventListener('click', e => {
+  const btn = e.target.closest('.style-btn');
+  if (!btn) return;
+  alarmStyle = btn.dataset.style;
+  localStorage.setItem('alarmStyle', alarmStyle);
+  syncSoundUI();
+});
+
+// Preview alarm
+document.getElementById('previewAlarmBtn').addEventListener('click', () => {
+  if (!soundOn) { toast('Turn on sound first!', '🔇', 't-warn'); return; }
+  playAlarm();
+});
+
+// Volume slider
+document.getElementById('volSlider').addEventListener('input', e => {
+  alarmVolume = parseInt(e.target.value) / 100;
+  localStorage.setItem('alarmVol', alarmVolume);
+  document.getElementById('volVal').textContent = e.target.value + '%';
+});
+
+// Repeats
+document.getElementById('repeatGrid').addEventListener('click', e => {
+  const btn = e.target.closest('.rep-btn');
+  if (!btn) return;
+  alarmRepeats = parseInt(btn.dataset.rep);
+  localStorage.setItem('alarmRep', alarmRepeats);
+  syncSoundUI();
+});
+
+// Speed slider
+document.getElementById('speedSlider').addEventListener('input', e => {
+  alarmSpeed = parseInt(e.target.value) / 100;
+  localStorage.setItem('alarmSpd', alarmSpeed);
+  updateSpeedLabel(alarmSpeed);
+});
+
+// UI sound toggles
+document.getElementById('chimeSwWrap').addEventListener('click', () => {
+  uiChimeOn = !uiChimeOn; localStorage.setItem('uiChime', uiChimeOn);
+  document.getElementById('chimeSw').classList.toggle('on', uiChimeOn);
+});
+document.getElementById('doneSwWrap').addEventListener('click', () => {
+  uiDoneOn = !uiDoneOn; localStorage.setItem('uiDone', uiDoneOn);
+  document.getElementById('doneSw').classList.toggle('on', uiDoneOn);
+});
+document.getElementById('delSwWrap').addEventListener('click', () => {
+  uiDelOn = !uiDelOn; localStorage.setItem('uiDel', uiDelOn);
+  document.getElementById('delSw').classList.toggle('on', uiDelOn);
+});
+
+// ═══════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function clip(s, n) { return s.length > n ? s.slice(0, n) + '…' : s; }
+function save() { localStorage.setItem('tasks_v4', JSON.stringify(tasks)); }
+function saveN() { localStorage.setItem('notifs_v4', JSON.stringify(notifs)); }
+
+function addNotif(msg, type) {
+  notifs.unshift({ id: Date.now(), msg, type, time: new Date().toISOString(), read: false });
+  if (notifs.length > 80) notifs.pop();
+  saveN(); updateBadge();
+}
+function updateBadge() {
+  const b = document.getElementById('badge');
+  const u = notifs.filter(n => !n.read).length;
+  b.textContent = u > 9 ? '9+' : u;
+  b.classList.toggle('show', u > 0);
+}
+
+function toast(msg, icon, cls) {
+  const el = document.createElement('div');
+  el.className = `toast ${cls || 't-info'}`;
+  el.innerHTML = `<span style="font-size:18px;flex-shrink:0">${icon}</span><span style="flex:1">${msg}</span>`;
+  document.getElementById('toastWrap').prepend(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3200);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  BUILD ISO FROM FORM INPUTS
+// ═══════════════════════════════════════════════════════════
+function buildAlarmISO(dateVal, hourVal, minVal, ampmVal) {
+  const hRaw = parseInt(hourVal);
+  const mRaw = parseInt(minVal);
+  if (!hourVal || !minVal || isNaN(hRaw) || isNaN(mRaw)) return null;
+
+  let h24 = hRaw;
+  if (ampmVal === 'AM') {
+    if (hRaw === 12) h24 = 0;        // 12 AM → 00
+  } else {
+    if (hRaw !== 12) h24 = hRaw + 12; // PM: 1→13, 2→14 … 11→23; 12 stays 12
+  }
+
+  const dateBase = dateVal || new Date().toISOString().split('T')[0];
+  const dt = new Date(dateBase + 'T00:00:00');
+  dt.setHours(h24, mRaw, 0, 0);
+  return dt.toISOString();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ADD TASK
+// ═══════════════════════════════════════════════════════════
+document.getElementById('addBtn').addEventListener('click', addTask);
+document.getElementById('taskInp').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+function addTask() {
+  const inp  = document.getElementById('taskInp');
+  const text = inp.value.trim();
+  if (!text) {
+    inp.classList.add('shake');
+    setTimeout(() => inp.classList.remove('shake'), 500);
+    inp.focus(); return;
+  }
+  const dateVal = document.getElementById('dateInp').value;
+  const hourVal = document.getElementById('tHour').value;
+  const minVal  = document.getElementById('tMin').value;
+  const alarmISO = buildAlarmISO(dateVal, hourVal, minVal, ampm);
+
+  const task = {
+    id: Date.now(), text,
+    priority: selectedPri,
+    dueDate: dateVal,
+    alarmISO,                          // full ISO or null
+    alarmDisplay: alarmISO ? fmtAlarm(alarmISO) : null,
+    done: false, alarmed: false,
+    createdAt: new Date().toISOString()
+  };
+
+  tasks.unshift(task); save();
+  // reset form
+  inp.value = '';
+  document.getElementById('dateInp').value = '';
+  document.getElementById('tHour').value = '';
+  document.getElementById('tMin').value = '';
+  alarmPrev.classList.remove('show');
+  render();
+  addNotif(`➕ Added: "${clip(text,45)}"${alarmISO ? ' — Alarm: ' + fmtAlarm(alarmISO) : ''}`, 'info');
+  toast('Task added' + (alarmISO ? ' with alarm ⏰' : '!'), '✅', 't-success');
+  playChime();
+  inp.focus();
+}
+
+// Format ISO → "Feb 25, 11:30 PM"
+function fmtAlarm(iso) {
+  return new Date(iso).toLocaleString('en-US', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12: true });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  TOGGLE DONE
+// ═══════════════════════════════════════════════════════════
+function toggleDone(id) {
+  const t = tasks.find(t => t.id === id); if (!t) return;
+  t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : null;
+  save(); render();
+  if (t.done) { addNotif(`✅ Done: "${clip(t.text,45)}"`, 'done'); toast('Task completed! 🎉', '✅', 't-success'); playDone(); }
+  else toast('Task reopened', '🔄', 't-info');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DELETE TASK
+// ═══════════════════════════════════════════════════════════
+function deleteTask(id) {
+  const t = tasks.find(t => t.id === id); if (!t) return;
+  const el = document.getElementById('tc-' + id);
+  if (el) el.classList.add('removing');
+  setTimeout(() => { tasks = tasks.filter(x => x.id !== id); save(); render(); }, 300);
+  addNotif(`🗑️ Deleted: "${clip(t.text,45)}"`, 'delete');
+  toast('Deleted', '🗑️', 't-warn'); playDel();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ALARM ENGINE
+// ═══════════════════════════════════════════════════════════
+function checkAlarms() {
+  const now = Date.now();
+  tasks.filter(t => !t.done && !t.alarmed && t.alarmISO).forEach(t => {
+    const at = new Date(t.alarmISO).getTime();
+    if (now >= at && now < at + 70000) {   // 70-second fire window
+      t.alarmed = true; save();
+      alertQueue.push(t);
+      if (alertQueue.length === 1) showAlarmModal();
+    }
+  });
+}
+
+function showAlarmModal() {
+  if (!alertQueue.length) return;
+  const t = alertQueue[0];
+  currentAlarmId = t.id;
+  document.getElementById('alarmTaskName').textContent = t.text;
+  document.getElementById('alarmTaskTime').textContent = fmtAlarm(t.alarmISO);
+  document.getElementById('alarmOverlay').classList.add('show');
+  playAlarm();
+  addNotif(`⏰ ALARM: "${clip(t.text,45)}" — ${fmtAlarm(t.alarmISO)}`, 'alarm');
+  toast(`⏰ Alarm: ${clip(t.text,28)}`, '🔔', 't-alarm');
+  render();
+}
+
+function closeAlarmModal() {
+  document.getElementById('alarmOverlay').classList.remove('show');
+  alertQueue.shift(); currentAlarmId = null; render();
+  setTimeout(showAlarmModal, 400);
+}
+
+document.getElementById('alarmDismiss').addEventListener('click', closeAlarmModal);
+document.getElementById('alarmDone').addEventListener('click', () => {
+  if (currentAlarmId) toggleDone(currentAlarmId);
+  closeAlarmModal();
+});
+// Snooze 5 min
+document.getElementById('alarmSnooze').addEventListener('click', () => {
+  const t = alertQueue[0];
+  if (t) {
+    t.alarmed = false; // allow re-fire
+    t.alarmISO = new Date(Date.now() + 5 * 60000).toISOString();
+    t.alarmDisplay = fmtAlarm(t.alarmISO);
+    save();
+    toast('Snoozed 5 minutes 💤', '⏱', 't-info');
+  }
+  closeAlarmModal();
+});
+
+// ═══════════════════════════════════════════════════════════
+//  NOTIFICATION PANEL
+// ═══════════════════════════════════════════════════════════
+document.getElementById('notifBtn').addEventListener('click', () => {
+  document.getElementById('panel').classList.add('show');
+  document.getElementById('overlay').classList.add('show');
+  renderNotifs(); clearBadge();
+});
+[document.getElementById('overlay'), document.getElementById('closePanel')].forEach(el =>
+  el.addEventListener('click', () => {
+    document.getElementById('panel').classList.remove('show');
+    document.getElementById('overlay').classList.remove('show');
+  })
+);
+document.getElementById('clrNotifBtn').addEventListener('click', () => {
+  notifs = []; saveN(); renderNotifs(); updateBadge();
+});
+function clearBadge() { notifs.forEach(n => n.read = true); saveN(); updateBadge(); }
+function renderNotifs() {
+  const b = document.getElementById('panelBody');
+  if (!notifs.length) { b.innerHTML = '<div class="no-notif">No notifications yet 🎉</div>'; return; }
+  b.innerHTML = notifs.map(n => {
+    const c = n.type === 'done' ? 'n-done' : n.type === 'delete' ? 'n-delete' : n.type === 'alarm' ? 'n-alarm' : '';
+    return `<div class="n-item ${c}">${esc(n.msg)}<div class="n-time">🕐 ${new Date(n.time).toLocaleString()}</div></div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FILTERS
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active'); filter = btn.dataset.f; render();
+}));
+document.getElementById('clrHistBtn').addEventListener('click', () => {
+  if (!confirm('Clear all completed tasks?')) return;
+  tasks = tasks.filter(t => !t.done); save(); render();
+  toast('History cleared', '🗑️', 't-warn');
+});
+
+function getFiltered() {
+  const today = new Date().toISOString().split('T')[0];
+  return tasks.filter(t => {
+    if (filter === 'active')  return !t.done;
+    if (filter === 'done')    return t.done;
+    if (filter === 'today')   return !t.done && t.dueDate === today;
+    if (filter === 'overdue') return !t.done && t.dueDate && t.dueDate < today;
+    return true;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  COUNTDOWN STRING
+// ═══════════════════════════════════════════════════════════
+function cdStr(iso) {
+  const ms = new Date(iso) - new Date();
+  if (ms <= 0) return null;
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  if (h > 23) { const days = Math.floor(h / 24); return `${days}d ${h % 24}h`; }
+  if (h > 0)  return `${h}h ${m}m`;
+  if (m > 0)  return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER TASK CARD
+// ═══════════════════════════════════════════════════════════
+function renderTask(task, container) {
+  const el = document.createElement('div');
+  const today = new Date().toISOString().split('T')[0];
+  const overdue  = !task.done && task.dueDate && task.dueDate < today;
+  const dueToday = !task.done && task.dueDate === today;
+  const isRing   = task.id === currentAlarmId;
+
+  el.className = `task-card p-${task.priority}${task.done ? ' is-done' : ''}${isRing ? ' ringing' : ''}`;
+  el.id = 'tc-' + task.id;
+
+  // Due date pill
+  let duePill = '';
+  if (task.dueDate) {
+    const dl  = new Date(task.dueDate + 'T00:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric' });
+    const cls = overdue ? ' overdue' : dueToday ? ' due-soon' : '';
+    const pfx = overdue ? '🔴' : dueToday ? '🟡' : '📅';
+    duePill = `<span class="pill due${cls}">${pfx} ${dl}</span>`;
+  }
+
+  // Alarm pill (countdown or alarm time)
+  let alarmPill = '';
+  if (!task.done && task.alarmISO && !task.alarmed) {
+    const cd   = cdStr(task.alarmISO);
+    const mins = (new Date(task.alarmISO) - new Date()) / 60000;
+    if (cd) {
+      const uc = mins < 5 ? ' urgent' : mins < 30 ? ' soon' : '';
+      alarmPill = `<span class="pill alarm-pill${uc}" id="cd-${task.id}">⏱ ${cd}</span>`;
+    }
+  } else if (!task.done && task.alarmDisplay) {
+    // already alarmed but show when alarm was
+    alarmPill = `<span class="pill alarm-pill">🔔 ${task.alarmDisplay}</span>`;
+  }
+
+  // Alarm set indicator
+  const alarmDot = (!task.done && task.alarmISO && !task.alarmed)
+    ? '<span style="font-size:11px" title="Alarm set">🔔</span>' : '';
+
+  const priLabel = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
+  const created  = task.done && task.doneAt
+    ? `✅ ${new Date(task.doneAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`
+    : `Added ${new Date(task.createdAt).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`;
+
+  el.innerHTML = `
+    <button class="chk" onclick="toggleDone(${task.id})" title="Mark done">${task.done ? '✓' : ''}</button>
+    <div class="task-body">
+      <div class="task-text">${esc(task.text)}</div>
+      <div class="task-meta">
+        <span class="pill pri-${task.priority}">${priLabel}</span>
+        ${duePill}
+        ${alarmDot}
+        ${alarmPill}
+        <span class="meta-created">${created}</span>
+      </div>
+    </div>
+    <div class="task-actions">
+      <button class="act-btn del" onclick="deleteTask(${task.id})" title="Delete">🗑</button>
+    </div>`;
+  container.appendChild(el);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  MAIN RENDER
+// ═══════════════════════════════════════════════════════════
+function render() {
+  const listEl  = document.getElementById('taskList');
+  const histEl  = document.getElementById('histList');
+  const histSec = document.getElementById('histSec');
+  listEl.innerHTML = ''; histEl.innerHTML = '';
+
+  // Stats
+  const allDone   = tasks.filter(t => t.done);
+  const allActive = tasks.filter(t => !t.done);
+  document.getElementById('sTot').textContent = tasks.length;
+  document.getElementById('sDon').textContent = allDone.length;
+  document.getElementById('sPen').textContent = allActive.length;
+  const pct = tasks.length ? Math.round(allDone.length / tasks.length * 100) : 0;
+  document.getElementById('fill').style.width = pct + '%';
+  document.getElementById('pct').textContent  = pct + '%';
+
+  const filtered = getFiltered();
+  const fActive  = filtered.filter(t => !t.done);
+  const fDone    = filtered.filter(t =>  t.done);
+
+  const emptyMsgs = {
+    all:     ['Nothing here yet!',    'Add your first task above ☝️'],
+    active:  ['All done! 🎉',         'No active tasks remaining'],
+    done:    ['No completed tasks',   'Mark tasks as done to see them here'],
+    today:   ['No tasks for today',   "Add a task with today's date"],
+    overdue: ['No overdue tasks! 🎉', "You're right on schedule"],
+  };
+
+  if (!filtered.length) {
+    const [t, s] = emptyMsgs[filter] || emptyMsgs.all;
+    listEl.innerHTML = `<div class="empty"><div class="ei">📋</div><p>${t}</p><small>${s}</small></div>`;
+  } else {
+    if (fActive.length) {
+      if (filter === 'all' && fDone.length) {
+        const l = document.createElement('div'); l.className = 'list-lbl'; l.textContent = 'Active'; listEl.appendChild(l);
+      }
+      fActive.forEach(t => renderTask(t, listEl));
+    }
+    if (fDone.length) {
+      if (filter === 'all') {
+        const l = document.createElement('div'); l.className = 'list-lbl'; l.textContent = 'Completed'; listEl.appendChild(l);
+      }
+      fDone.forEach(t => renderTask(t, listEl));
+    }
+  }
+
+  // History section (for non-all/non-done filters)
+  const showHist = allDone.length && filter !== 'done' && filter !== 'all';
+  histSec.style.display = showHist ? 'block' : 'none';
+  if (showHist) allDone.forEach(t => renderTask(t, histEl));
+
+  updateBadge();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  LIVE COUNTDOWN TICK (every second)
+// ═══════════════════════════════════════════════════════════
+setInterval(() => {
+  tasks.filter(t => !t.done && !t.alarmed && t.alarmISO).forEach(t => {
+    const el = document.getElementById('cd-' + t.id); if (!el) return;
+    const cd   = cdStr(t.alarmISO);
+    const mins = (new Date(t.alarmISO) - new Date()) / 60000;
+    if (cd) {
+      el.className = `pill alarm-pill${mins < 5 ? ' urgent' : mins < 30 ? ' soon' : ''}`;
+      el.textContent = `⏱ ${cd}`;
+    } else {
+      el.remove();
+    }
+  });
+}, 1000);
+
+// ═══════════════════════════════════════════════════════════
+//  ALARM POLLING (every 5 sec)
+// ═══════════════════════════════════════════════════════════
+setInterval(checkAlarms, 5000);
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+render();
+checkAlarms();
+</script>
+</body>
+</html>
